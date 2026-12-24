@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
 void main() {
+  WidgetsFlutterBinding.ensureInitialized();
   runApp(const URKBrowser());
 }
 
@@ -32,7 +33,13 @@ class BrowserHome extends StatefulWidget {
 
 class _BrowserHomeState extends State<BrowserHome> {
   late final WebViewController controller;
-  final addressController = TextEditingController();
+
+  final TextEditingController searchController =
+      TextEditingController();
+
+  bool loading = false;
+  double progress = 0;
+  String currentUrl = 'https://www.google.com';
 
   @override
   void initState() {
@@ -42,43 +49,55 @@ class _BrowserHomeState extends State<BrowserHome> {
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
       ..setNavigationDelegate(
         NavigationDelegate(
+          onProgress: (value) {
+            setState(() {
+              progress = value / 100;
+              loading = value < 100;
+            });
+          },
           onPageStarted: (url) {
-            addressController.text = url;
+            setState(() {
+              currentUrl = url;
+              searchController.text = url;
+            });
           },
           onPageFinished: (url) {
-            addressController.text = url;
+            setState(() {
+              currentUrl = url;
+              searchController.text = url;
+              loading = false;
+            });
           },
         ),
       )
       ..loadRequest(Uri.parse('https://www.google.com'));
-
-    addressController.text = 'https://www.google.com';
   }
 
-  void searchWeb() {
-    String input = addressController.text.trim();
+  void search(String value) {
+    String text = value.trim();
 
-    if (input.isEmpty) return;
+    if (text.isEmpty) return;
 
-    final uri = Uri.tryParse(input);
+    final Uri uri = Uri.tryParse(text) ?? Uri();
 
-    if (uri != null &&
-        uri.hasScheme &&
-        uri.host.contains('.')) {
+    if (uri.hasScheme &&
+        (uri.scheme == 'http' || uri.scheme == 'https') &&
+        uri.host.isNotEmpty) {
       controller.loadRequest(uri);
-    } else if (input.contains('.') && !input.contains(' ')) {
-      controller.loadRequest(Uri.parse('https://$input'));
     } else {
-      final query = Uri.encodeComponent(input);
-      controller.loadRequest(
-        Uri.parse('https://www.google.com/search?q=$query'),
-      );
+      final url =
+          'https://www.google.com/search?q=${Uri.encodeQueryComponent(text)}';
+      controller.loadRequest(Uri.parse(url));
     }
+  }
+
+  void openSite(String url) {
+    controller.loadRequest(Uri.parse(url));
   }
 
   @override
   void dispose() {
-    addressController.dispose();
+    searchController.dispose();
     super.dispose();
   }
 
@@ -92,53 +111,75 @@ class _BrowserHomeState extends State<BrowserHome> {
         ),
         actions: [
           IconButton(
-            icon: const Icon(Icons.refresh),
-            onPressed: () => controller.reload(),
+            icon: const Icon(Icons.download),
+            onPressed: () {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text('Download Manager is coming next'),
+                ),
+              );
+            },
           ),
         ],
       ),
       body: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.all(8),
-            child: Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: addressController,
-                    keyboardType: TextInputType.url,
-                    textInputAction: TextInputAction.go,
-                    onSubmitted: (_) => searchWeb(),
-                    decoration: InputDecoration(
-                      hintText: 'Search Google or enter website',
-                      prefixIcon: const Icon(Icons.search),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(25),
-                      ),
-                    ),
-                  ),
-                ),
-                IconButton(
+            padding: const EdgeInsets.all(10),
+            child: TextField(
+              controller: searchController,
+              onSubmitted: search,
+              decoration: InputDecoration(
+                hintText: 'Search Google or enter website',
+                prefixIcon: const Icon(Icons.search),
+                suffixIcon: IconButton(
                   icon: const Icon(Icons.arrow_forward),
-                  onPressed: searchWeb,
+                  onPressed: () =>
+                      search(searchController.text),
                 ),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(25),
+                ),
+              ),
+            ),
+          ),
+
+          SizedBox(
+            height: 45,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              children: [
+                siteButton('Google', Icons.search,
+                    'https://www.google.com'),
+                siteButton('YouTube', Icons.play_circle,
+                    'https://www.youtube.com'),
+                siteButton('Facebook', Icons.facebook,
+                    'https://www.facebook.com'),
+                siteButton('Gmail', Icons.email,
+                    'https://mail.google.com'),
+                siteButton('Yahoo', Icons.mail,
+                    'https://mail.yahoo.com'),
               ],
             ),
           ),
+
+          if (loading)
+            LinearProgressIndicator(value: progress),
+
           Expanded(
             child: WebViewWidget(controller: controller),
           ),
         ],
       ),
-      bottomNavigationBar: BottomAppBar(
+      bottomNavigationBar: SafeArea(
         child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceAround,
+          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
           children: [
             IconButton(
               icon: const Icon(Icons.arrow_back),
               onPressed: () async {
                 if (await controller.canGoBack()) {
-                  controller.goBack();
+                  await controller.goBack();
                 }
               },
             ),
@@ -146,20 +187,37 @@ class _BrowserHomeState extends State<BrowserHome> {
               icon: const Icon(Icons.arrow_forward),
               onPressed: () async {
                 if (await controller.canGoForward()) {
-                  controller.goForward();
+                  await controller.goForward();
                 }
               },
             ),
             IconButton(
               icon: const Icon(Icons.home),
-              onPressed: () {
-                controller.loadRequest(
-                  Uri.parse('https://www.google.com'),
-                );
-              },
+              onPressed: () => openSite(
+                'https://www.google.com',
+              ),
+            ),
+            IconButton(
+              icon: const Icon(Icons.refresh),
+              onPressed: () => controller.reload(),
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget siteButton(
+    String name,
+    IconData icon,
+    String url,
+  ) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 4),
+      child: OutlinedButton.icon(
+        onPressed: () => openSite(url),
+        icon: Icon(icon, size: 18),
+        label: Text(name),
       ),
     );
   }
