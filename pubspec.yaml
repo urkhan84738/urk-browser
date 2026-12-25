@@ -9,11 +9,9 @@ environment:
   sdk: ^3.14.0
 
 dependencies:
-  flutter:dio: ^5.8.0+1
-path_provider: ^2.1.5
-open_filex: ^4.7.0
+  flutter:
     sdk: flutter
-    flutter pub get
+
   cupertino_icons: ^1.0.8
   webview_flutter: ^4.13.0
   shared_preferences: ^2.5.3
