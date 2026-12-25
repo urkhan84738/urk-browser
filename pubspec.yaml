@@ -1,4 +1,4 @@
-
+name: urk_browser
 dependencies:
   flutter:
     sdk: flutter
