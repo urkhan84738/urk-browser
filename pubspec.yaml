@@ -1,4 +1,13 @@
+
 name: urk_browser
+description: URK Professional Browser
+publish_to: 'none'
+
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.14.0
+
 dependencies:
   flutter:
     sdk: flutter
@@ -11,3 +20,6 @@ dependencies:
   dio: ^5.8.0
   permission_handler: ^12.0.1
   open_filex: ^4.7.0
+
+flutter:
+  uses-material-design: true
